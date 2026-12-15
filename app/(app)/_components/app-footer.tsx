@@ -27,7 +27,7 @@ export function AppFooter() {
         className="font-heebo"
         style={{ fontSize: 12.5, color: "var(--color-ink-dim)" }}
       >
-        © LawPass 2026 כל הזכויות שמורות
+        © בר-דין 2026 כל הזכויות שמורות
       </p>
     </footer>
   );

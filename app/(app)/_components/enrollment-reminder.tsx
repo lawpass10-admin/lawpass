@@ -90,7 +90,7 @@ function ReminderToast({ onStop, onClose }: { onStop: () => void; onClose: () =>
         className="flex size-10 shrink-0 items-center justify-center rounded-lg"
         style={{ background: "rgba(255,255,255,0.92)" }}
       >
-        <Image src="/lawpass-logo-tight.png" alt="" width={34} height={34} className="h-auto w-[34px]" />
+        <Image src="/bar-din-logo.png" alt="" width={34} height={34} className="h-auto w-[34px]" />
       </span>
 
       <div className="min-w-0 flex-1">

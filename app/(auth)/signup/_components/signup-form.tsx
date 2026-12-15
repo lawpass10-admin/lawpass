@@ -338,7 +338,7 @@ export default function SignupForm() {
   return (
     <Card>
       <CardHeader className="pb-2 text-center">
-        <CardTitle>הרשמה ל-LawPass</CardTitle>
+        <CardTitle>הרשמה לבר-דין</CardTitle>
         <p className="text-sm text-[var(--color-ink-dim)]">
           שלוש דקות, ואתם בפנים
         </p>

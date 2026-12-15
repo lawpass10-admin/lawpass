@@ -27,7 +27,7 @@ const SITE_URL =
  * answer different questions (page language vs. content locale)
  * so there's no conflict.
  */
-const TITLE = "LawPass — מגיעים למבחן הלשכה בראש שקט";
+const TITLE = "בר-דין — מגיעים למבחן הלשכה בראש שקט";
 const DESCRIPTION =
   "פלטפורמה דיגיטלית להכנה למבחני ההסמכה של לשכת עורכי הדין. שיטת ה-360°: לכל שאלה ניתוח מלא של הנושא, המסיחים, מלכודות ופסיקה.";
 
@@ -36,7 +36,7 @@ export const metadata: Metadata = {
   title: {
     default: TITLE,
     // Future marketing subroutes (e.g. /about) get "About · LawPass".
-    template: "%s · LawPass",
+    template: "%s · בר-דין",
   },
   description: DESCRIPTION,
   alternates: {
@@ -45,7 +45,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     url: "/",
-    siteName: "LawPass",
+    siteName: "בר-דין",
     locale: "he_IL",
     title: TITLE,
     description: DESCRIPTION,

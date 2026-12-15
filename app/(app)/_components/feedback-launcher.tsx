@@ -311,7 +311,7 @@ function FeedbackDialogBody({
         </span>
         <DialogTitle className="text-lg">תודה שכתבתם לנו</DialogTitle>
         <DialogDescription className="max-w-xs">
-          המשוב שלכם התקבל ונקרא על ידינו. הוא עוזר לנו לשפר את LawPass.
+          המשוב שלכם התקבל ונקרא על ידינו. הוא עוזר לנו לשפר את בר-דין.
         </DialogDescription>
       </div>
     );

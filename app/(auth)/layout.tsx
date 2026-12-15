@@ -41,10 +41,10 @@ export default function AuthLayout({
         id="main-content"
         className="flex flex-1 flex-col items-center justify-center px-4 py-10 sm:py-14"
       >
-        <Link href="/" aria-label="LawPass — לדף הבית">
+        <Link href="/" aria-label="בר-דין — לדף הבית">
           <Image
-            src="/landing/lawpass-logo-landing.png"
-            alt="LawPass"
+            src="/bar-din-logo.png"
+            alt="בר-דין"
             width={195}
             height={113}
             priority
@@ -110,7 +110,7 @@ function AuthFooter() {
       }}
     >
       <p>
-        © LawPass 2026 ·{" "}
+        © בר-דין 2026 ·{" "}
         <Link href="#" className={linkClass}>
           תקנון
         </Link>{" "}

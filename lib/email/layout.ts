@@ -140,7 +140,7 @@ ${preheaderHtml}
                     border-radius:12px;direction:rtl;font-family:${FONT};">
         <tr>
           <td style="padding:28px 28px 8px;direction:rtl;text-align:right;">
-            <div style="font-size:13px;font-weight:bold;color:${NAVY};letter-spacing:0.5px;">LawPass</div>
+            <div style="font-size:13px;font-weight:bold;color:${NAVY};letter-spacing:0.5px;">בר-דין</div>
             <h1 style="margin:8px 0 18px;font-size:21px;line-height:1.4;color:${NAVY_INK};font-weight:bold;">
               ${escapeHtml(heading)}
             </h1>
@@ -157,7 +157,7 @@ ${ctaHtml}
             <hr style="border:none;border-top:1px solid ${LINE};margin:0 0 12px;">
             <p style="margin:0;font-size:12px;line-height:1.6;color:${INK_MUTED};">
               ${footerNote ? escapeHtml(footerNote) + "<br>" : ""}
-              הודעה זו נשלחה על ידי LawPass — הכנה לבחינת לשכת עורכי הדין.
+              הודעה זו נשלחה על ידי בר-דין — הכנה לבחינת לשכת עורכי הדין.
               ${
                 unsubscribeUrl
                   ? `<br><a href="${escapeHtml(unsubscribeUrl)}" style="color:${INK_MUTED};text-decoration:underline;">` +

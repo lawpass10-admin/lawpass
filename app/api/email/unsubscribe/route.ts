@@ -73,11 +73,11 @@ export async function GET(request: Request): Promise<Response> {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${message.heading} — LawPass</title>
+<title>${message.heading} — בר-דין</title>
 </head>
 <body style="margin:0;background:#F4F5F7;font-family:'Heebo',Arial,'Segoe UI',Tahoma,sans-serif;direction:rtl;">
   <div style="max-width:520px;margin:64px auto;padding:32px;background:#fff;border:1px solid #E8E5DC;border-radius:12px;text-align:right;">
-    <div style="font-size:13px;font-weight:bold;color:#1E3A8A;">LawPass</div>
+    <div style="font-size:13px;font-weight:bold;color:#1E3A8A;">בר-דין</div>
     <h1 style="margin:10px 0 14px;font-size:21px;color:#0F1F4F;">${message.heading}</h1>
     <p style="margin:0;font-size:15px;line-height:1.7;color:#535A6E;">${message.body}</p>
   </div>

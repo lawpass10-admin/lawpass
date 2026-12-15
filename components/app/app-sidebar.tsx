@@ -520,7 +520,7 @@ export function AppSidebar({
 /**
  * Phase 9c B3: the "תרגול מהיר" CTA is gone. Sidebar header now hosts
  * the LawPass logo (gold wordmark + graduation cap). Hidden when the
- * sidebar is collapsed to the icon rail. Source: `public/lawpass-logo.png`
+ * sidebar is collapsed to the icon rail. Source: `public/bar-din-logo.png`
  * (1536×1024 transparent PNG; next/image handles optimization).
  */
 function SidebarHeaderArea() {
@@ -533,13 +533,13 @@ function SidebarHeaderArea() {
       <Link
         href="/dashboard"
         className="flex items-center justify-center px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded-md"
-        aria-label="LawPass — חזרה לדשבורד"
+        aria-label="בר-דין — חזרה לדשבורד"
       >
         <Image
-          src="/lawpass-logo-v4.png"
-          alt="LawPass"
+          src="/bar-din-logo.png"
+          alt="בר-דין"
           width={280}
-          height={187}
+          height={157}
           priority
           className="h-auto w-56"
         />

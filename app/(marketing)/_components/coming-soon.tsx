@@ -28,8 +28,8 @@ export function ComingSoon() {
       style={{ backgroundColor: "var(--color-navy-ink)" }}
     >
       <Image
-        src="/landing/lawpass-logo-landing.png"
-        alt="LawPass"
+        src="/bar-din-logo.png"
+        alt="בר-דין"
         width={195}
         height={113}
         priority

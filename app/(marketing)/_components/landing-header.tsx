@@ -35,10 +35,10 @@ export function LandingHeader() {
             )
           )}
         </nav>
-        <Link aria-label="LawPass" className={styles.logoLink} href="/">
+        <Link aria-label="בר-דין" className={styles.logoLink} href="/">
           <Image
-            alt="LawPass"
-            src="/landing/lawpass-logo-landing.png"
+            alt="בר-דין"
+            src="/bar-din-logo.png"
             width={195}
             height={113}
             priority

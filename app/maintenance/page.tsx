@@ -18,7 +18,7 @@ import Image from "next/image";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "LawPass — בתחזוקה",
+  title: "בר-דין — בתחזוקה",
   // Keep it out of search results; this is a temporary state, not a page.
   robots: { index: false, follow: false },
 };
@@ -31,10 +31,10 @@ export default function MaintenancePage() {
       style={{ background: "var(--color-navy-deep, #16233f)" }}
     >
       <Image
-        src="/lawpass-logo-v4.png"
-        alt="LawPass"
+        src="/bar-din-logo.png"
+        alt="בר-דין"
         width={180}
-        height={60}
+        height={101}
         priority
         className="mb-8 h-auto w-[180px] object-contain"
       />

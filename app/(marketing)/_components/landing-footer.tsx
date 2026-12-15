@@ -43,7 +43,7 @@ export function LandingFooter() {
           <Image
             alt={footerCopy.logoAlt}
             className={styles.footerLogo}
-            src="/landing/lawpass-logo-landing.png"
+            src="/bar-din-logo.png"
             width={195}
             height={113}
           />

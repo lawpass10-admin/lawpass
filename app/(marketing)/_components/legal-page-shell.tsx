@@ -89,13 +89,13 @@ export function LegalPageShell({ copy }: { copy: LegalPageCopy }) {
       <header className={styles.legalTopstrip}>
         <div className={styles.legalTopstripInner}>
           <Link
-            aria-label="LawPass"
+            aria-label="בר-דין"
             className={styles.legalLogoLink}
             href="/"
           >
             <Image
-              alt="LawPass"
-              src="/landing/lawpass-logo-landing.png"
+              alt="בר-דין"
+              src="/bar-din-logo.png"
               width={195}
               height={113}
               priority

@@ -34,7 +34,7 @@ const heebo = Heebo({
 });
 
 export const metadata: Metadata = {
-  title: "LawPass",
+  title: "בר-דין",
   description: "Israeli Bar Exam Preparation Platform",
 };
 

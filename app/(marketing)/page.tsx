@@ -56,7 +56,7 @@ import styles from "@/app/(marketing)/_components/landing.module.css";
  * "בקרוב" placeholder's `noindex` metadata with the default indexable values.
  */
 export const metadata: Metadata = {
-  title: "LawPass — מגיעים למבחן הלשכה בראש שקט",
+  title: "בר-דין — מגיעים למבחן הלשכה בראש שקט",
   description:
     "פלטפורמה דיגיטלית להכנה למבחני ההסמכה של לשכת עורכי הדין. שיטת ה-360°: לכל שאלה ניתוח מלא של הנושא, המסיחים, מלכודות ופסיקה.",
 };

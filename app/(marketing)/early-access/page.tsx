@@ -34,7 +34,7 @@ import { AuthEntry } from "./_components/auth-entry";
  * BYTE-FOR-BYTE UNCHANGED from Slice 43/44 — Slice 45 is layout + seam only.
  */
 export const metadata: Metadata = {
-  title: "LawPass — ברוכים הבאים",
+  title: "בר-דין — ברוכים הבאים",
   description: "אנחנו פותחים גישה בהדרגה. השאירו אימייל ונעדכן אתכם ראשונים.",
   robots: { index: false, follow: false },
   openGraph: null,
@@ -90,8 +90,8 @@ export default function EarlyAccessPage() {
         style={{ backgroundColor: "var(--color-navy-ink)" }}
       >
         <Image
-          src="/landing/lawpass-logo-landing.png"
-          alt="LawPass"
+          src="/bar-din-logo.png"
+          alt="בר-דין"
           width={195}
           height={113}
           priority
@@ -102,7 +102,7 @@ export default function EarlyAccessPage() {
           className="font-heebo mt-10 text-3xl font-extrabold sm:text-4xl"
           style={{ color: "rgba(255,255,255,0.96)" }}
         >
-          ברוכים הבאים ל-LawPass
+          ברוכים הבאים לבר-דין
         </h1>
 
         <p

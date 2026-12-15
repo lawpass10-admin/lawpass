@@ -115,7 +115,7 @@ export async function GET(request: Request) {
 
   const result = await sendEmail({
     to,
-    subject: `LawPass — יתרת Claude מוערכת ב-${money(balance.remaining)}`,
+    subject: `בר-דין — יתרת Claude מוערכת ב-${money(balance.remaining)}`,
     html: renderEmail({
       heading: `יתרת Claude ירדה מתחת ל-${money(crossed)}`,
       preheader: `נותרו כ-${money(balance.remaining)} לפי השימוש שתועד`,

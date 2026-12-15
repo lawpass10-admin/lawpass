@@ -42,8 +42,8 @@ export function MobileTopBar() {
         <Menu className="size-5" strokeWidth={1.8} aria-hidden />
       </button>
       <Image
-        src="/lawpass-logo-tight.png"
-        alt="LawPass"
+        src="/bar-din-logo.png"
+        alt="בר-דין"
         width={120}
         height={70}
         className="h-9 w-auto"
