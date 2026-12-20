@@ -1,10 +1,17 @@
 "use strict";
 
+const { adminClient } = require("../config/supabase");
+
 // Data access for the writing task (מטלת כתיבה) — public.open_questions.
 //
 // Every query runs under the caller's RLS-scoped client, so the
 // open_questions_students_select policy is what actually decides which rows
 // come back. Nothing here re-checks authorization.
+//
+// ONE EXCEPTION: getModelAnswerFor reads with the service role, because the
+// `answers` column is revoked from `authenticated`. See the note on that
+// function — the authorization still lives in its caller, which is where it
+// always was.
 //
 // Shape of a row: question jsonb, answers jsonb, subject text, type text.
 // The answers column is selected by exactly ONE function here —
@@ -226,7 +233,17 @@ async function getAnswerForUser(supabase, answerId, userId) {
  * written).
  */
 async function getModelAnswerFor(supabase, questionId) {
-  const { data, error } = await supabase
+  // SERVICE ROLE, not the caller's client: `open_questions.answers` is
+  // revoked from `authenticated`, so this read is the only way to the model
+  // answer and no candidate can take the same route from their browser.
+  //
+  // The gate that matters is in the CALLER, unchanged: getSolution loads the
+  // student's own answer row for this question first and refuses unless its
+  // marking has finished. That is what makes "only after you sat it and got
+  // feedback" true — this function just stops the database from being a way
+  // around it. `supabase` is still accepted so the signature and the call
+  // site stay as they were.
+  const { data, error } = await adminClient()
     .from("open_questions")
     // `question` comes too, for its quote bank only: the solution cites its
     // sources by id (L1-Q1), and the citation and text those ids stand for live

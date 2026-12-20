@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { getCorrectChoiceId } from "@/lib/db/answer-key";
 import { deriveNoteIdentity } from "@/lib/db/notes";
 import {
   getExistingAttempt,
@@ -129,7 +130,17 @@ export async function submitAttempt(
   if (!chosenChoice) {
     return { ok: false, error: "תשובה לא תקינה" };
   }
-  const correctChoice = resolved.question.choices.find((c) => c.is_correct);
+  // The answer key no longer travels with the question: `is_correct` is
+  // revoked from `authenticated`, so the choices resolved above with the
+  // caller's own client cannot carry it. It is read here under the service
+  // role, for the one question this candidate has already been served.
+  const correctChoiceId = await getCorrectChoiceId(
+    resolved.kind,
+    resolved.question.id
+  );
+  const correctChoice = correctChoiceId
+    ? resolved.question.choices.find((c) => c.id === correctChoiceId)
+    : undefined;
   if (!correctChoice) {
     // Defensive — every question should have exactly one is_correct
     // choice (enforced by idx_source_ch_one_correct partial unique

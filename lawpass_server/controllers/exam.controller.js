@@ -7,6 +7,7 @@
 // Error strings are CODES (frontend maps them to Hebrew), so validation
 // failures return the fixed "invalid_input" code — matching the actions.
 
+const { getCorrectChoiceId } = require("../db/answer-key");
 const { randomUUID } = require("node:crypto");
 
 const db = require("../db/exam");
@@ -136,7 +137,14 @@ async function submitExamAttempt(req, res) {
   }
   const choices = resolved.question.choices;
   const chosen = choices.find((c) => c.letter === selectedLetter);
-  const correctChoice = choices.find((c) => c.is_correct);
+  // The key no longer travels with the question — see db/answer-key.js.
+  const correctChoiceId = await getCorrectChoiceId(
+    resolved.kind,
+    item.question_id
+  );
+  const correctChoice = correctChoiceId
+    ? choices.find((c) => c.id === correctChoiceId)
+    : undefined;
   if (!chosen || !correctChoice) {
     return res.json({ ok: false, error: "invalid_choice_data" });
   }

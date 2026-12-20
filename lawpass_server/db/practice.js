@@ -72,7 +72,10 @@ const ANGLE_QUESTION_SELECT = `
 `;
 
 const SOURCE_CHOICE_SELECT =
-  "id, letter, choice_text, is_correct, distractor_analysis, display_order";
+  // NO is_correct, NO distractor_analysis — the answer key. Revoked from
+  // `authenticated`, so asking for them would fail the query. Grading reads
+  // the key under the service role; see db/answer-key.js.
+  "id, letter, choice_text, display_order";
 const ANGLE_CHOICE_SELECT = SOURCE_CHOICE_SELECT;
 
 const SESSION_COLS =

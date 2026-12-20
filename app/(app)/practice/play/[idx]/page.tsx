@@ -10,6 +10,7 @@ import {
   type AngleQuestionRow,
   type SourceQuestionRow,
 } from "@/lib/db/practice";
+import { getRevealKey } from "@/lib/db/answer-key";
 import { getNoteForPosition } from "@/lib/db/notes";
 import { computeRemaining } from "@/lib/practice/session-timer";
 import { createClient } from "@/lib/supabase/server";
@@ -125,10 +126,29 @@ export default async function PracticePlayPage({
   // curious user could read it from DevTools before clicking. After
   // submit, the action returns correctChoiceId + correctLetter and the
   // client redisplays from that.
-  const stripped: SourceQuestionRow | AngleQuestionRow =
-    existingAttempt === null
-      ? stripAnswerFromChoices(resolved.question)
-      : resolved.question;
+  // The choices resolved above no longer carry the answer at all: the columns
+  // are revoked from `authenticated`, so the caller's own client cannot read
+  // them (see lib/db/answer-key.ts). stripAnswerFromChoices is therefore
+  // belt-and-braces now rather than the thing doing the work — kept because a
+  // future projection change must not silently start leaking again.
+  //
+  // REPLAY still has to show the answer, and that is the whole point of the
+  // gate: it is merged in HERE, only once `existingAttempt` proves this
+  // candidate has already answered this question.
+  let stripped: SourceQuestionRow | AngleQuestionRow =
+    stripAnswerFromChoices(resolved.question);
+
+  if (existingAttempt !== null) {
+    const key = await getRevealKey(resolved.kind, resolved.question.id);
+    stripped = {
+      ...stripped,
+      choices: stripped.choices.map((c) => ({
+        ...c,
+        is_correct: key.get(c.id)?.is_correct ?? false,
+        distractor_analysis: key.get(c.id)?.distractor_analysis ?? null,
+      })),
+    } as SourceQuestionRow | AngleQuestionRow;
+  }
 
   const view =
     resolved.kind === "source"

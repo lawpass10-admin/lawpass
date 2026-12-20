@@ -374,8 +374,23 @@ const ANGLE_QUESTION_SELECT = `
   quick_thinking_360, summary_for_memory, references_list
 `;
 
-const SOURCE_CHOICE_SELECT =
-  "id, letter, choice_text, is_correct, distractor_analysis, display_order";
+/**
+ * NO `is_correct`, NO `distractor_analysis` — those are the answer key.
+ *
+ * They used to be here, and the play pages then called
+ * `stripAnswerFromChoices` to take them out again before the payload reached
+ * the browser. That worked, but it meant the key travelled through the server
+ * on every question just to be discarded, and it left the columns granted to
+ * `authenticated` — so a candidate could skip the app entirely and read them
+ * from PostgREST with the publishable key. A probe as a real candidate
+ * returned 4,640 angle rows and 1,164 source rows.
+ *
+ * Not selecting them is half the fix; the other half is the migration that
+ * revokes the columns, which is what makes this the only way to get them.
+ * Where the answer is genuinely needed — grading, and the reveal after an
+ * attempt exists — it comes from lib/db/answer-key.ts under the service role.
+ */
+const SOURCE_CHOICE_SELECT = "id, letter, choice_text, display_order";
 const ANGLE_CHOICE_SELECT = SOURCE_CHOICE_SELECT;
 
 type SourceRow = {
@@ -416,8 +431,12 @@ type ChoiceRow = {
   id: string;
   letter: string;
   choice_text: string;
-  is_correct: boolean;
-  distractor_analysis: string | null;
+  // Optional because SOURCE_CHOICE_SELECT no longer asks for them and the
+  // columns are revoked from `authenticated` — a row read with the caller's
+  // own client cannot carry the answer. Only the service-role reveal path
+  // supplies them.
+  is_correct?: boolean;
+  distractor_analysis?: string | null;
   display_order: number;
 };
 
@@ -451,8 +470,16 @@ function mapChoices(rows: ChoiceRow[]): Choice[] {
       id: r.id,
       letter: r.letter,
       choice_text: r.choice_text,
-      is_correct: r.is_correct,
-      distractor_analysis: r.distractor_analysis,
+      // Defaults, not data: SOURCE_CHOICE_SELECT no longer asks for these and
+      // the columns are revoked from `authenticated`, so a row arriving here
+      // cannot carry them. The shape is kept so every caller still compiles
+      // and so a reveal path can fill them in from the service-role lookup
+      // (lib/db/answer-key.ts) rather than reshaping the type everywhere.
+      //
+      // `false` for every choice is the safe default: a caller that forgets
+      // to merge the key shows no correct answer, instead of showing one.
+      is_correct: r.is_correct ?? false,
+      distractor_analysis: r.distractor_analysis ?? null,
       display_order: r.display_order,
     }));
 }

@@ -13,7 +13,38 @@ const { notFound, errorHandler } = require("./middleware/error-handler");
 
 const app = express();
 
-app.use(cors({ origin: env.corsOrigins, credentials: true }));
+/**
+ * Any localhost port, but only outside production.
+ *
+ * CORS_ORIGINS is a fixed list, and in development the Next dev server's port
+ * is not fixed: it takes 3000 when it can and silently moves to 3001, 3002 …
+ * when something else already has it. The allowlist then no longer matches
+ * the frontend, every API call is refused by the browser, and what the
+ * developer sees is "שגיאה בטעינת הנתונים" — a data error, with the real
+ * cause only visible in the console. That has now cost a debugging session.
+ *
+ * PRODUCTION IS UNCHANGED: there, `env.corsOrigins` is the whole answer and
+ * no host is trusted for being named localhost. Widening is scoped to
+ * NODE_ENV !== "production" precisely so it cannot follow a deploy out.
+ */
+const LOCALHOST = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+const isDev = env.nodeEnv !== "production";
+
+function corsOrigin(origin, callback) {
+  // No Origin header: curl, health probes, server-to-server. Nothing for CORS
+  // to protect, since the browser is what enforces it.
+  if (!origin) return callback(null, true);
+  if (env.corsOrigins.includes(origin)) return callback(null, true);
+  if (isDev && LOCALHOST.test(origin)) return callback(null, true);
+
+  // `false`, not an Error: an error here becomes a 500 and buries the real
+  // reason. Omitting the header lets the browser report it as the CORS
+  // refusal it is, while this line names the origin in the server log.
+  console.warn(`[cors] refused origin ${origin}`);
+  return callback(null, false);
+}
+
+app.use(cors({ origin: corsOrigin, credentials: true }));
 app.use(express.json({ limit: "1mb" }));
 
 // Lightweight request log. Replace with structured logging in Slice 7.

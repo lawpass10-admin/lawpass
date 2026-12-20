@@ -19,6 +19,16 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(),
 }));
 
+// Grading reads the answer key with the SERVICE ROLE now — `is_correct` is
+// revoked from `authenticated`, so the choices the action resolves no longer
+// carry it (see supabase/migrations/20261220000001). Return the id the
+// fixture below marks correct, which is exactly what the real lookup would
+// return for that fixture, so these assertions still test the real thing:
+// that grading picks the right choice and reports it to submit_exam_answer.
+vi.mock("@/lib/db/answer-key", () => ({
+  getCorrectChoiceId: vi.fn(async () => CHOICE_CORRECT_ID),
+}));
+
 vi.mock("@/lib/db/exam", async () => {
   const actual =
     await vi.importActual<typeof import("@/lib/db/exam")>("@/lib/db/exam");

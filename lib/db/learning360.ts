@@ -24,6 +24,7 @@
  * unchanged.
  */
 
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { Choice, Source360 } from "@/lib/db/practice";
 import type { createClient } from "@/lib/supabase/server";
 
@@ -129,9 +130,25 @@ export async function resolveChoicesForList(
     else angleIds.push(it.question_id);
   }
 
+  // SERVICE ROLE, not the caller's client — this is the only read in the app
+  // that still asks for `is_correct` and `distractor_analysis`, and those
+  // columns are revoked from `authenticated`. See lib/db/answer-key.ts for
+  // why they were revoked.
+  //
+  // THIS IS THE REVEAL, so the answer is the point: every caller reaches it
+  // only after the questions have been attempted — the practice summary and
+  // the exam results page, both of which are built from a finished session's
+  // own attempt rows. The ids come from that session's `question_list`, so
+  // the service role is adding the answer to questions the candidate has
+  // already sat, never widening which questions they can reach.
+  //
+  // `supabase` is still taken, and still used for nothing else here, so the
+  // signature and every call site stay as they were.
+  const admin = createAdminClient();
+
   const [sourceRes, angleRes] = await Promise.all([
     sourceIds.length > 0
-      ? supabase
+      ? admin
           .from("source_choices")
           .select(
             "id, source_question_id, letter, choice_text, is_correct, distractor_analysis, display_order"
@@ -139,7 +156,7 @@ export async function resolveChoicesForList(
           .in("source_question_id", sourceIds)
       : Promise.resolve({ data: null as unknown }),
     angleIds.length > 0
-      ? supabase
+      ? admin
           .from("angle_choices")
           .select(
             "id, angle_question_id, letter, choice_text, is_correct, distractor_analysis, display_order"

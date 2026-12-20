@@ -25,6 +25,13 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+// Set by makeChainableMock, read by the createAdminClient mock below.
+let currentAdminClient: unknown = null;
+
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => currentAdminClient,
+}));
+
 import {
   getSummary,
   type PracticeSessionRow,
@@ -110,6 +117,13 @@ function makeChainableMock(responder: Responder) {
       return chain;
     },
   };
+
+  // resolveChoicesForList reads the answer key with the SERVICE ROLE now —
+  // `is_correct` is revoked from `authenticated`, so the caller's own client
+  // cannot see it (see supabase/migrations/20261220000001). Point the admin
+  // client at this same chainable mock so the responder below still answers
+  // the choice queries and these assertions keep testing what they did.
+  currentAdminClient = client;
 
   return { client, queries };
 }

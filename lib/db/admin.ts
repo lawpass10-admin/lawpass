@@ -16,6 +16,7 @@
  * through the `public.is_admin()` companion RLS policies.
  */
 
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { createClient } from "@/lib/supabase/server";
@@ -1507,8 +1508,19 @@ export async function getQuestionEditorPayload(
   // Choices for the source, every angle for the source, and choices for
   // each angle — issued together so the editor's blocking time is one
   // round-trip past the parallel pair above.
+  // SERVICE ROLE for the choice reads, because `is_correct` is revoked from
+  // `authenticated` — and an admin is `authenticated` too, so the revoke
+  // reaches this editor exactly as it reaches a candidate. Column grants are
+  // role-wide; they cannot tell the two apart.
+  //
+  // Safe here in a way it would not be on a student page: everything under
+  // /admin sits behind requireAdmin() in the segment layout, so the caller is
+  // already proven an admin by the time this runs — and showing the answer
+  // key is the editor's entire purpose.
+  const adminDb = createAdminClient();
+
   const [sourceChoicesRes, anglesRes] = await Promise.all([
-    supabase
+    adminDb
       .from("source_choices")
       .select("id, letter, choice_text, is_correct, display_order")
       .eq("source_question_id", sourceQuestionId)
@@ -1552,7 +1564,7 @@ export async function getQuestionEditorPayload(
   const angleIds = angleRows.map((a) => a.id);
   const anglesChoicesByAngle = new Map<string, QuestionEditorChoice[]>();
   if (angleIds.length > 0) {
-    const { data: angleChoicesData } = await supabase
+    const { data: angleChoicesData } = await adminDb
       .from("angle_choices")
       .select(
         "id, angle_question_id, letter, choice_text, is_correct, display_order"

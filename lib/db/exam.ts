@@ -471,7 +471,18 @@ export {
 };
 export type { Learning360Payload };
 
-const CHOICE_SELECT = `id, letter, choice_text, is_correct, distractor_analysis, display_order`;
+/**
+ * NO `is_correct`, NO `distractor_analysis` — the answer key. Same reasoning
+ * as SOURCE_CHOICE_SELECT in lib/db/practice.ts: these columns are revoked
+ * from `authenticated`, so a read with the caller's own client cannot have
+ * them, and asking would fail the query outright.
+ *
+ * The exam needs the key in exactly two places, both served elsewhere:
+ * grading reads it under the service role (lib/db/answer-key.ts), and the
+ * results page gets it from resolveChoicesForList, which is service-role and
+ * only runs on a submitted sitting.
+ */
+const CHOICE_SELECT = `id, letter, choice_text, display_order`;
 
 type RawSource = {
   id: string;
@@ -511,8 +522,11 @@ type RawChoice = {
   id: string;
   letter: string;
   choice_text: string;
-  is_correct: boolean;
-  distractor_analysis: string | null;
+  // Optional: CHOICE_SELECT no longer asks for them and the columns are
+  // revoked from `authenticated`, so a row read with the caller's client
+  // cannot carry the answer.
+  is_correct?: boolean;
+  distractor_analysis?: string | null;
   display_order: number;
 };
 
@@ -545,8 +559,10 @@ function mapChoices(rows: RawChoice[]): Choice[] {
       id: r.id,
       letter: r.letter,
       choice_text: r.choice_text,
-      is_correct: r.is_correct,
-      distractor_analysis: r.distractor_analysis,
+      // `false` is the safe default when the key was not read: a caller that
+      // forgets to merge it shows no correct answer rather than a wrong one.
+      is_correct: r.is_correct ?? false,
+      distractor_analysis: r.distractor_analysis ?? null,
       display_order: r.display_order,
     }));
 }

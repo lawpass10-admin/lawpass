@@ -7,6 +7,7 @@
 // requireSubscription middleware). Auth context comes from the
 // authenticate middleware: req.user + req.supabase (RLS-scoped).
 
+const { getCorrectChoiceId } = require("../db/answer-key");
 const db = require("../db/practice");
 
 // URL helpers (from ../../lib/urls.ts) — the frontend consumes these to
@@ -545,7 +546,14 @@ async function submitAttempt(req, res) {
   if (!chosenChoice) {
     return res.json({ ok: false, error: "תשובה לא תקינה" });
   }
-  const correctChoice = resolved.question.choices.find((c) => c.is_correct);
+  // The key no longer travels with the question — see db/answer-key.js.
+  const correctChoiceId = await getCorrectChoiceId(
+    resolved.kind,
+    resolved.question.id
+  );
+  const correctChoice = correctChoiceId
+    ? resolved.question.choices.find((c) => c.id === correctChoiceId)
+    : undefined;
   if (!correctChoice) {
     console.error(
       `[practice] submit_attempt FAILED user=${user.id} session=${sessionId} position=${position} reason=no_correct_choice`

@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 
 import { requireActiveSubscription } from "@/lib/auth/subscription-gate";
+import { getCorrectChoiceId } from "@/lib/db/answer-key";
 import {
   getExamSessionById,
   getQuestionForExamPosition,
@@ -226,7 +227,17 @@ export async function submitExamAttempt(
   }
   const choices = resolved.question.choices;
   const chosen = choices.find((c) => c.letter === selectedLetter);
-  const correctChoice = choices.find((c) => c.is_correct);
+  // The key does not travel with the question any more — `is_correct` is
+  // revoked from `authenticated`, so the choices resolved above cannot carry
+  // it. Read under the service role for this one question, which the
+  // candidate has already been served as part of their own sitting.
+  const correctChoiceId = await getCorrectChoiceId(
+    resolved.kind,
+    item.question_id
+  );
+  const correctChoice = correctChoiceId
+    ? choices.find((c) => c.id === correctChoiceId)
+    : undefined;
   if (!chosen || !correctChoice) {
     return { ok: false, error: "invalid_choice_data" };
   }
