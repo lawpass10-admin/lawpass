@@ -19,7 +19,7 @@ import { IntroContent } from "./intro-content";
 type ResumePromptProps = {
   session: Pick<
     ExamSessionRow,
-    "id" | "questions_answered" | "status" | "active_window_token" | "mode"
+    "id" | "questions_answered" | "status" | "mode"
   >;
 };
 
@@ -30,18 +30,6 @@ type ResumePromptProps = {
  *  user is signalling "throw away this attempt, start over") rather
  *  than silently switch them to procedural. */
 const FRESH_MODE_FALLBACK: ExamMode = "procedural";
-
-function persistWindowToken(sessionId: string, token: string): void {
-  try {
-    window.localStorage.setItem(
-      `lawpass.exam.${sessionId}.windowToken`,
-      token
-    );
-  } catch {
-    // Private-browsing / quota — falls back to running without the
-    // guard for this tab.
-  }
-}
 
 /**
  * Shown when the user lands on `/exam` and already has an active/paused
@@ -66,9 +54,11 @@ export function ResumePrompt({ session }: ResumePromptProps) {
   function handleResume() {
     if (busy) return;
     setBusy("resume");
-    // Persist the session's existing window token so the play page
-    // can validate it on mount.
-    persistWindowToken(session.id, session.active_window_token);
+    // Nothing to persist: the window token is an httpOnly cookie this
+    // browser already holds from when the sitting started. If it does not
+    // (cookie expired, or a different browser), the play page sees the
+    // mismatch server-side and offers the claim screen — which is the
+    // correct answer, not something to paper over here.
     window.location.assign(resumeUrl);
   }
 
@@ -94,7 +84,7 @@ export function ResumePrompt({ session }: ResumePromptProps) {
         setBusy(null);
         return;
       }
-      persistWindowToken(createResult.sessionId, createResult.windowToken);
+      // createExamSession set the httpOnly cookie server-side.
       window.location.assign(createResult.url);
     });
   }

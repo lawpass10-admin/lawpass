@@ -11,11 +11,13 @@ import {
   type AngleQuestionRow,
   type SourceQuestionRow,
 } from "@/lib/db/exam";
+import { readExamWindowToken } from "@/lib/exam/window-token";
 import { createClient } from "@/lib/supabase/server";
 import { examPlayUrl, examResultsUrl } from "@/lib/urls";
 
 import { QaQuestionSetter } from "../../../_components/qa-question-setter";
 import { ExamQuestion } from "../_components/exam-question";
+import { WindowConflict } from "../_components/window-conflict";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -35,10 +37,16 @@ const UUID_RE =
  * Choice payload is stripped (is_correct + distractor_analysis) before
  * shipping to the client — exam never reveals the answer mid-flight.
  *
- * Window-token guard lives client-side: the page hands the session's
- * `active_window_token` to `<ExamQuestion>` which compares against
- * localStorage on mount. Mismatch renders `<WindowConflict />` instead
- * of the question.
+ * Window-token guard is SERVER-SIDE. The page reads the httpOnly cookie and
+ * compares it against the row's `active_window_token` here; a mismatch renders
+ * `<WindowConflict />` instead of the question, and the authoritative token is
+ * never sent to the browser at all.
+ *
+ * It used to be the other way round — the token was handed to the client,
+ * which compared it against its own localStorage copy. That gave the candidate
+ * both halves: the real token was in the page, and the copy was editable, so
+ * running the same sitting in two windows was a matter of pasting one value.
+ * See lib/exam/window-token.ts.
  */
 export default async function ExamPlayPage({
   params,
@@ -68,6 +76,19 @@ export default async function ExamPlayPage({
   }
   if (session.status === "abandoned") {
     redirect("/exam");
+  }
+
+  // THE SINGLE-WINDOW GUARD. Compared here, on the server, against a cookie
+  // this page cannot be tricked into revealing: if the browser does not hold
+  // the session's current token, it is not the active window, and it gets the
+  // claim screen rather than the question.
+  //
+  // Checked BEFORE the question is loaded, so a stale window never receives
+  // the question text or its choices — it could otherwise read a whole sitting
+  // out of the page it is not allowed to answer.
+  const cookieToken = await readExamWindowToken(session.id);
+  if (cookieToken !== session.active_window_token) {
+    return <WindowConflict sessionId={session.id} />;
   }
 
   if (position >= session.question_list.length) {
@@ -111,7 +132,10 @@ export default async function ExamPlayPage({
       <ExamQuestion
         session={{
           id: session.id,
-          active_window_token: session.active_window_token,
+          // active_window_token is deliberately NOT passed. The guard above
+          // already compared it against the cookie on the server; sending it
+          // on would put the answer to that comparison in the candidate's
+          // hands, which is the hole this replaced.
           total_duration_seconds: session.total_duration_seconds,
           time_used_seconds: session.time_used_seconds,
           total_paused_seconds: session.total_paused_seconds,

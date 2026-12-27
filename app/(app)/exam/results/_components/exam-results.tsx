@@ -135,14 +135,8 @@ export function ExamResults({ aggregate, notedIdentities }: Props) {
         setCreating(false);
         return;
       }
-      try {
-        window.localStorage.setItem(
-          `lawpass.exam.${result.sessionId}.windowToken`,
-          result.windowToken
-        );
-      } catch {
-        // localStorage unavailable — Phase 5 hardens the fallback.
-      }
+      // No token to stash: createExamSession set it as an httpOnly cookie
+      // the browser sends automatically. See lib/exam/window-token.ts.
       window.location.assign(result.url);
     });
   }

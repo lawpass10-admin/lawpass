@@ -87,3 +87,4 @@ next-env.d.ts
 # Each one is a full copy of a licensed book's scanned text, and they run to
 # hundreds of KB. Regenerate on demand; never commit one.
 study-material-*.html
+scratch/

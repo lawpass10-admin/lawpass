@@ -39,7 +39,6 @@ type Letter = "א" | "ב" | "ג" | "ד";
 
 type SessionProps = {
   id: string;
-  active_window_token: string;
   total_duration_seconds: number;
   time_used_seconds: number;
   total_paused_seconds: number;
@@ -95,59 +94,24 @@ export function ExamQuestion({
   // Window-token guard
   // -------------------------------------------------------------------------
   // On mount, read the token from localStorage. If it doesn't match the
-  // session's active_window_token, render <WindowConflict /> instead.
   // Two-phase to avoid an SSR/CSR mismatch: render nothing during the
   // initial hydration tick, then either the question or the conflict.
-  const [tokenStatus, setTokenStatus] = useState<"pending" | "ok" | "conflict">(
-    "pending"
-  );
-  const tokenRef = useRef<string | null>(null);
+  // The window guard now runs on the SERVER: the play page compares the
+  // httpOnly cookie against the row before rendering this component at all,
+  // so reaching here already means this is the active window. See
+  // lib/exam/window-token.ts.
+  //
+  // This flag covers only what the server render cannot: another window
+  // claiming the session WHILE this one is open. The claim is detected when
+  // an action comes back `window_conflict`.
+  const [conflicted, setConflicted] = useState(false);
 
-  useEffect(() => {
-    // Resolve token in a microtask so the setState call satisfies the
-    // react-hooks/set-state-in-effect lint rule (it requires setState
-    // to fire from a callback function rather than the effect body).
-    queueMicrotask(() => {
-      try {
-        const stored = window.localStorage.getItem(
-          `lawpass.exam.${session.id}.windowToken`
-        );
-        if (stored && stored === session.active_window_token) {
-          tokenRef.current = stored;
-          setTokenStatus("ok");
-          return;
-        }
-        // No stored token (or stale): possible if the user opened the
-        // play URL directly, or another tab just claimed the session.
-        setTokenStatus("conflict");
-      } catch {
-        // localStorage unavailable — treat as conflict (safer than
-        // letting actions silently run with no token).
-        setTokenStatus("conflict");
-      }
-    });
-  }, [session.id, session.active_window_token]);
-
-  // -------------------------------------------------------------------------
-  // Cross-tab claim detection
-  // -------------------------------------------------------------------------
-  // Phase 5: another tab calling `claimExamWindow` writes a new token
-  // to localStorage. The `storage` event fires synchronously in this
-  // tab, so we surface the conflict screen WITHOUT waiting for the
-  // user's next server action to fail with 'window_conflict'.
-  useEffect(() => {
-    function handleStorage(e: StorageEvent): void {
-      if (e.key !== `lawpass.exam.${session.id}.windowToken`) return;
-      // newValue is set when another tab wrote; null when the entry
-      // was removed. Either way, if it diverges from our in-memory
-      // tokenRef, this tab is now stale.
-      if (e.newValue && e.newValue !== tokenRef.current) {
-        setTokenStatus("conflict");
-      }
-    }
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
-  }, [session.id]);
+  // Cross-tab claim detection used to ride on a `storage` event, because the
+  // token sat in localStorage and another tab writing it fired one here. With
+  // the token in an httpOnly cookie there is nothing for a script to watch, so
+  // a claim now surfaces on this window's next action instead of instantly.
+  // Slightly later, and worth it: the thing that made the event possible was
+  // the same thing that let a candidate read and copy the token.
 
   // -------------------------------------------------------------------------
   // Local timer (visual only)
@@ -161,18 +125,18 @@ export function ExamQuestion({
   const [remainingSeconds, setRemainingSeconds] = useState(initialRemaining);
   const [paused, setPaused] = useState(session.status === "paused");
 
-  // The local countdown setInterval is gated on (tokenStatus ok AND
+  // The local countdown setInterval is gated on (not conflicted AND
   // !paused AND remainingSeconds > 0). When it hits 0, we fire
   // submitFinalExam silently — the auto-submit branch.
   useEffect(() => {
-    if (tokenStatus !== "ok") return;
+    if (conflicted) return;
     if (paused) return;
     if (remainingSeconds <= 0) return;
     const id = setInterval(() => {
       setRemainingSeconds((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => clearInterval(id);
-  }, [tokenStatus, paused, remainingSeconds]);
+  }, [conflicted, paused, remainingSeconds]);
 
 
   // -------------------------------------------------------------------------
@@ -206,7 +170,7 @@ export function ExamQuestion({
   }
 
   function handleWindowConflict(): void {
-    setTokenStatus("conflict");
+    setConflicted(true);
   }
 
   // -------------------------------------------------------------------------
@@ -214,14 +178,11 @@ export function ExamQuestion({
   // -------------------------------------------------------------------------
 
   async function handleChoice(letter: Letter): Promise<void> {
-    if (paused || actionPending || tokenStatus !== "ok") return;
-    const token = tokenRef.current;
-    if (!token) return;
+    if (paused || actionPending || conflicted) return;
     setSelectedLetter(letter);
     startTransition(async () => {
       const result = await submitExamAttempt({
         sessionId: session.id,
-        windowToken: token,
         position,
         selectedLetter: letter,
       });
@@ -242,8 +203,6 @@ export function ExamQuestion({
   function navigate(toPosition: number, opts: { skip?: boolean } = {}): void {
     if (toPosition < 0 || toPosition > totalQuestions - 1) return;
     if (toPosition === position) return;
-    const token = tokenRef.current;
-    if (!token) return;
 
     // Implicit skip: leaving an unanswered position with no existing
     // answer. Fire skipExamQuestion before navigating so we record
@@ -254,7 +213,6 @@ export function ExamQuestion({
     ) {
       void skipExamQuestion({
         sessionId: session.id,
-        windowToken: token,
         position,
       }).then((result) => {
         if (!result.ok && result.error === "window_conflict") {
@@ -270,15 +228,12 @@ export function ExamQuestion({
   }
 
   async function handlePauseToggle(): Promise<void> {
-    if (actionPending || tokenStatus !== "ok") return;
-    const token = tokenRef.current;
-    if (!token) return;
+    if (actionPending || conflicted) return;
     if (paused) {
       // Resume
       startTransition(async () => {
         const result = await resumeExam({
           sessionId: session.id,
-          windowToken: token,
         });
         if (!result.ok) {
           if (result.error === "window_conflict") handleWindowConflict();
@@ -293,7 +248,6 @@ export function ExamQuestion({
       startTransition(async () => {
         const result = await pauseExam({
           sessionId: session.id,
-          windowToken: token,
         });
         if (!result.ok) {
           if (result.error === "window_conflict") handleWindowConflict();
@@ -306,12 +260,9 @@ export function ExamQuestion({
   }
 
   async function handleExitToDashboard(): Promise<void> {
-    if (actionPending || tokenStatus !== "ok") return;
-    const token = tokenRef.current;
-    if (!token) return;
+    if (actionPending || conflicted) return;
     const result = await abandonAndExitExam({
       sessionId: session.id,
-      windowToken: token,
     });
     if (!result.ok) {
       if (result.error === "window_conflict") handleWindowConflict();
@@ -322,15 +273,12 @@ export function ExamQuestion({
   }
 
   async function handleToggleBookmark(): Promise<void> {
-    if (bookmarkPending || tokenStatus !== "ok") return;
-    const token = tokenRef.current;
-    if (!token) return;
+    if (bookmarkPending || conflicted) return;
     setBookmarkPending(true);
     const previous = bookmarked;
     setBookmarked(!previous);
     const result = await toggleExamBookmark({
       sessionId: session.id,
-      windowToken: token,
       position,
     });
     if (!result.ok) {
@@ -364,9 +312,7 @@ export function ExamQuestion({
   );
 
   async function handleSubmitFinal(force = false): Promise<void> {
-    if (tokenStatus !== "ok") return;
-    const token = tokenRef.current;
-    if (!token) return;
+    if (conflicted) return;
 
     // Real unanswered count drives the dialog decision. If everything's
     // answered, skip the dialog and submit directly.
@@ -377,7 +323,6 @@ export function ExamQuestion({
 
     const result = await submitFinalExam({
       sessionId: session.id,
-      windowToken: token,
     });
     if (!result.ok) {
       if (result.error === "window_conflict") handleWindowConflict();
@@ -396,14 +341,14 @@ export function ExamQuestion({
   // races with a manual click.
   const autoSubmitFiredRef = useRef(false);
   useEffect(() => {
-    if (tokenStatus !== "ok") return;
+    if (conflicted) return;
     if (paused) return;
     if (remainingSeconds > 0) return;
     if (autoSubmitFiredRef.current) return;
     autoSubmitFiredRef.current = true;
     void handleSubmitFinal(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tokenStatus, paused, remainingSeconds]);
+  }, [conflicted, paused, remainingSeconds]);
 
   // -------------------------------------------------------------------------
   // Keyboard shortcuts (Phase 6)
@@ -412,12 +357,12 @@ export function ExamQuestion({
   // ArrowRight moves back. 1-4 and א-ד both select choices. B toggles
   // bookmark, P toggles pause, Escape opens the submit flow.
   //
-  // Gated by tokenStatus/paused/actionPending/submitConfirmOpen so we
+  // Gated by conflicted/paused/actionPending/submitConfirmOpen so we
   // don't fight modals — pause overlay and submit dialog handle their
   // own keys via base-ui's focus trap.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent): void {
-      if (tokenStatus !== "ok") return;
+      if (conflicted) return;
       if (paused || submitConfirmOpen) return;
       const target = e.target as HTMLElement | null;
       if (
@@ -480,7 +425,7 @@ export function ExamQuestion({
     // just noise).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    tokenStatus,
+    conflicted,
     paused,
     submitConfirmOpen,
     position,
@@ -496,13 +441,9 @@ export function ExamQuestion({
   // Render
   // -------------------------------------------------------------------------
 
-  if (tokenStatus === "pending") {
-    // Brief blank state during the localStorage read on mount. Keeps
-    // the SSR'd markup from contradicting the conflict outcome.
-    return <div className="min-h-screen" aria-hidden />;
-  }
-
-  if (tokenStatus === "conflict") {
+  // No "pending" branch any more: there is no client-side read to wait for,
+  // so the first paint is the question itself.
+  if (conflicted) {
     return <WindowConflict sessionId={session.id} />;
   }
 

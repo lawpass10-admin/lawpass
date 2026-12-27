@@ -794,16 +794,18 @@ function Step3({
                 >
                   קראתי ואני מסכים/ה ל
                   <Link
-                    href="#"
+                    href="/terms"
                     target="_blank"
+                    rel="noopener noreferrer"
                     className="text-primary hover:underline"
                   >
                     תקנון
                   </Link>{" "}
                   ול
                   <Link
-                    href="#"
+                    href="/privacy"
                     target="_blank"
+                    rel="noopener noreferrer"
                     className="text-primary hover:underline"
                   >
                     מדיניות הפרטיות

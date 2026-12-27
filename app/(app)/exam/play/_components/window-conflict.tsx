@@ -41,15 +41,9 @@ export function WindowConflict({ sessionId }: Props) {
         toast.error("ההעברה נכשלה. נסה שוב");
         return;
       }
-      try {
-        window.localStorage.setItem(
-          `lawpass.exam.${sessionId}.windowToken`,
-          result.windowToken
-        );
-      } catch {
-        // localStorage unavailable — the play page's mount-time check
-        // will fail and render this screen again. Acceptable degradation.
-      }
+      // claimExamWindow replaced this browser's httpOnly cookie server-side.
+      // Nothing to store here, and nothing this script could read if there
+      // were — which is the point. See lib/exam/window-token.ts.
       window.location.assign(result.url);
     });
   }

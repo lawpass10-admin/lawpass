@@ -12,6 +12,11 @@ import {
   sampleExamQuestions,
 } from "@/lib/db/exam";
 import { EXAM_TOTAL_DURATION_SECONDS } from "@/lib/exam/clusters";
+import {
+  clearExamWindowCookie,
+  readExamWindowToken,
+  setExamWindowCookie,
+} from "@/lib/exam/window-token";
 import { createClient } from "@/lib/supabase/server";
 import { examPlayUrl, examResultsUrl } from "@/lib/urls";
 import {
@@ -56,7 +61,7 @@ function asEnvelope<P>(data: unknown): RpcEnvelope<P> | null {
 // =============================================================================
 
 type CreateExamSessionResult =
-  | { ok: true; url: string; sessionId: string; windowToken: string }
+  | { ok: true; url: string; sessionId: string }
   | { ok: false; error: string };
 
 /**
@@ -124,11 +129,15 @@ export async function createExamSession(
 
     revalidatePath("/", "layout");
 
+    // Into an httpOnly cookie, NOT into the result: the browser must hold
+    // this token without any script on the page being able to read it.
+    // See lib/exam/window-token.ts.
+    await setExamWindowCookie(inserted.id, inserted.active_window_token);
+
     return {
       ok: true,
       url: examPlayUrl(inserted.id, 0),
       sessionId: inserted.id,
-      windowToken: inserted.active_window_token,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -210,7 +219,13 @@ export async function submitExamAttempt(
 ): Promise<SubmitExamAttemptResult> {
   const parsed = submitExamAttemptInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid_input" };
-  const { sessionId, windowToken, position, selectedLetter } = parsed.data;
+  const { sessionId, position, selectedLetter } = parsed.data;
+  // The token comes from the httpOnly cookie, never from this action's
+  // arguments — see lib/exam/window-token.ts. A missing, foreign or malformed
+  // cookie all mean the same thing as a stale one: this window is not the
+  // active one, so it gets the same answer the RPC would have given.
+  const windowToken = await readExamWindowToken(sessionId);
+  if (windowToken === null) return { ok: false, error: "window_conflict" };
 
   const { user } = await requireActiveSubscription();
   const supabase = await createClient();
@@ -288,7 +303,13 @@ export async function skipExamQuestion(
 ): Promise<SkipExamQuestionResult> {
   const parsed = skipExamQuestionInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid_input" };
-  const { sessionId, windowToken, position } = parsed.data;
+  const { sessionId, position } = parsed.data;
+  // The token comes from the httpOnly cookie, never from this action's
+  // arguments — see lib/exam/window-token.ts. A missing, foreign or malformed
+  // cookie all mean the same thing as a stale one: this window is not the
+  // active one, so it gets the same answer the RPC would have given.
+  const windowToken = await readExamWindowToken(sessionId);
+  if (windowToken === null) return { ok: false, error: "window_conflict" };
 
   const { user } = await requireActiveSubscription();
   const supabase = await createClient();
@@ -337,7 +358,13 @@ type PauseExamResult = { ok: true } | ExamActionFail;
 export async function pauseExam(input: unknown): Promise<PauseExamResult> {
   const parsed = pauseExamInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid_input" };
-  const { sessionId, windowToken } = parsed.data;
+  const { sessionId } = parsed.data;
+  // The token comes from the httpOnly cookie, never from this action's
+  // arguments — see lib/exam/window-token.ts. A missing, foreign or malformed
+  // cookie all mean the same thing as a stale one: this window is not the
+  // active one, so it gets the same answer the RPC would have given.
+  const windowToken = await readExamWindowToken(sessionId);
+  if (windowToken === null) return { ok: false, error: "window_conflict" };
 
   await requireActiveSubscription();
   const supabase = await createClient();
@@ -369,7 +396,13 @@ type ResumeExamResult =
 export async function resumeExam(input: unknown): Promise<ResumeExamResult> {
   const parsed = resumeExamInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid_input" };
-  const { sessionId, windowToken } = parsed.data;
+  const { sessionId } = parsed.data;
+  // The token comes from the httpOnly cookie, never from this action's
+  // arguments — see lib/exam/window-token.ts. A missing, foreign or malformed
+  // cookie all mean the same thing as a stale one: this window is not the
+  // active one, so it gets the same answer the RPC would have given.
+  const windowToken = await readExamWindowToken(sessionId);
+  if (windowToken === null) return { ok: false, error: "window_conflict" };
 
   await requireActiveSubscription();
   const supabase = await createClient();
@@ -406,7 +439,13 @@ export async function toggleExamBookmark(
 ): Promise<ToggleExamBookmarkResult> {
   const parsed = toggleExamBookmarkInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid_input" };
-  const { sessionId, windowToken, position } = parsed.data;
+  const { sessionId, position } = parsed.data;
+  // The token comes from the httpOnly cookie, never from this action's
+  // arguments — see lib/exam/window-token.ts. A missing, foreign or malformed
+  // cookie all mean the same thing as a stale one: this window is not the
+  // active one, so it gets the same answer the RPC would have given.
+  const windowToken = await readExamWindowToken(sessionId);
+  if (windowToken === null) return { ok: false, error: "window_conflict" };
 
   const { user } = await requireActiveSubscription();
   const supabase = await createClient();
@@ -472,7 +511,13 @@ export async function submitFinalExam(
 ): Promise<SubmitFinalExamResult> {
   const parsed = submitFinalExamInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid_input" };
-  const { sessionId, windowToken } = parsed.data;
+  const { sessionId } = parsed.data;
+  // The token comes from the httpOnly cookie, never from this action's
+  // arguments — see lib/exam/window-token.ts. A missing, foreign or malformed
+  // cookie all mean the same thing as a stale one: this window is not the
+  // active one, so it gets the same answer the RPC would have given.
+  const windowToken = await readExamWindowToken(sessionId);
+  if (windowToken === null) return { ok: false, error: "window_conflict" };
 
   await requireActiveSubscription();
   const supabase = await createClient();
@@ -497,6 +542,12 @@ export async function submitFinalExam(
   }
   if (!env.ok) return { ok: false, error: env.error_code };
 
+  // The sitting is over, so drop the token rather than leave a usable one in
+  // the browser. Not a hole on its own — the RPCs refuse a completed session
+  // anyway — but a credential that outlives what it authorises is one more
+  // thing that has to stay correct forever to stay harmless.
+  await clearExamWindowCookie();
+
   revalidatePath("/", "layout");
   return { ok: true, url: examResultsUrl(sessionId) };
 }
@@ -516,7 +567,13 @@ export async function abandonAndExitExam(
 ): Promise<AbandonAndExitExamResult> {
   const parsed = abandonAndExitExamInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid_input" };
-  const { sessionId, windowToken } = parsed.data;
+  const { sessionId } = parsed.data;
+  // The token comes from the httpOnly cookie, never from this action's
+  // arguments — see lib/exam/window-token.ts. A missing, foreign or malformed
+  // cookie all mean the same thing as a stale one: this window is not the
+  // active one, so it gets the same answer the RPC would have given.
+  const windowToken = await readExamWindowToken(sessionId);
+  if (windowToken === null) return { ok: false, error: "window_conflict" };
 
   await requireActiveSubscription();
   const supabase = await createClient();
@@ -538,6 +595,12 @@ export async function abandonAndExitExam(
   }
   if (!env.ok) return { ok: false, error: env.error_code };
 
+  // The sitting is over, so drop the token rather than leave a usable one in
+  // the browser. Not a hole on its own — the RPCs refuse a completed session
+  // anyway — but a credential that outlives what it authorises is one more
+  // thing that has to stay correct forever to stay harmless.
+  await clearExamWindowCookie();
+
   revalidatePath("/exam");
   return { ok: true, url: "/dashboard" };
 }
@@ -547,7 +610,7 @@ export async function abandonAndExitExam(
 // -----------------------------------------------------------------------------
 
 type ClaimExamWindowResult =
-  | { ok: true; windowToken: string; url: string }
+  | { ok: true; url: string }
   | ExamActionFail;
 
 /**
@@ -594,10 +657,15 @@ export async function claimExamWindow(
     return { ok: false, error: "claim_failed" };
   }
 
+  // The claim takes effect by replacing THIS browser's cookie. The previous
+  // window keeps a cookie holding the old token, so its next action fails the
+  // RPC's `window_conflict` check — which is the same outcome as before, now
+  // without the token ever being readable by a script.
+  await setExamWindowCookie(data.id, newToken);
+
   revalidatePath("/exam");
   return {
     ok: true,
-    windowToken: newToken,
     url: examPlayUrl(data.id, data.questions_answered),
   };
 }

@@ -46,19 +46,10 @@ export function ExamIntro() {
         setSubmitting(false);
         return;
       }
-      // Stash the window token before navigation — the play page reads
-      // it on mount to validate against the row's active_window_token.
-      // Key includes the session id so each exam has its own slot;
-      // Phase 5's claim flow uses the same key.
-      try {
-        window.localStorage.setItem(
-          `lawpass.exam.${result.sessionId}.windowToken`,
-          result.windowToken
-        );
-      } catch {
-        // Private-browsing / quota — Phase 3 falls back to running
-        // without the guard. Phase 5 hardens this path.
-      }
+      // No token to stash any more: createExamSession set it as an httpOnly
+      // cookie, which the browser sends with every Server Action on this
+      // origin and no script on this page can read. The play page validates
+      // it server-side. See lib/exam/window-token.ts.
       // Cross-segment navigation matches Slice 2's convention.
       window.location.assign(result.url);
     });

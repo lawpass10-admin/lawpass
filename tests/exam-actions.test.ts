@@ -15,6 +15,21 @@ vi.mock("@/lib/auth/subscription-gate", () => ({
   requireActiveSubscription: vi.fn(),
 }));
 
+// The window token now lives in an httpOnly cookie rather than in each
+// action's arguments (see lib/exam/window-token.ts), so the actions read
+// next/headers instead of trusting their input. This jar stands in for the
+// browser: `get` is primed in beforeEach with the active session's token, and
+// `set` records what a mint or a claim wrote.
+const cookieJar = {
+  get: vi.fn(),
+  set: vi.fn(),
+  delete: vi.fn(),
+};
+
+vi.mock("next/headers", () => ({
+  cookies: async () => cookieJar,
+}));
+
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(),
 }));
@@ -192,6 +207,13 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-05-14T18:00:00.000Z"));
   setupAuthMock();
   setupResolvedQuestion();
+  // This browser is the active window: it holds the session's current token.
+  // Tests that need the opposite (a stale window) override `get` themselves.
+  cookieJar.set.mockClear();
+  cookieJar.get.mockReturnValue({
+    name: "lawpass_exam_window",
+    value: `${SESSION_ID}.${WINDOW_TOKEN}`,
+  });
 });
 
 afterEach(() => {
@@ -468,12 +490,21 @@ describe("claimExamWindow", () => {
 
     expect(result.ok).toBe(true);
     if (result.ok) {
-      // randomUUID() shape: 8-4-4-4-12 hex chars.
-      expect(result.windowToken).toMatch(
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
-      );
       expect(result.url).toBe(`/exam/play/7?session=${SESSION_ID}`);
     }
+    // The token goes to the COOKIE, never back to the caller — that is the
+    // whole point of the move, so assert on what was written there: an
+    // httpOnly cookie carrying a FRESH randomUUID (8-4-4-4-12), not the token
+    // this window already held (which would be a no-op claim).
+    const [cookieName, cookieValue, cookieOpts] = cookieJar.set.mock.calls.at(
+      -1
+    ) as [string, string, { httpOnly?: boolean }];
+    expect(cookieName).toBe("lawpass_exam_window");
+    expect(cookieOpts.httpOnly).toBe(true);
+    expect(cookieValue).toMatch(
+      /^[0-9a-f-]{36}\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+    );
+    expect(cookieValue).not.toContain(WINDOW_TOKEN);
     // A FRESH token must be written — not the in-memory WINDOW_TOKEN
     // (which would be a no-op claim).
     expect(updates[0].payload.active_window_token).toBeDefined();

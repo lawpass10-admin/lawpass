@@ -28,11 +28,133 @@ generator strictly mechanical).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import random
 import sys
 import uuid
 from pathlib import Path
 from typing import Any
+
+# ---------------------------------------------------------------------------
+# Answer-key shuffling
+# ---------------------------------------------------------------------------
+# The model that writes these questions has a habit: it puts the correct
+# answer second. Measured over the 1,160 angle questions already imported:
+#
+#   א 27.2%   ב 65.6%   ג 6.6%   ד 0.6%
+#
+# Answering ב every time scored 65.6%. The importer was not the cause — it
+# copied `letter` faithfully out of the JSON — but it was the last place that
+# could have caught it, so that is where the fix goes. A later batch from the
+# same model would otherwise re-skew the bank however often it is rebalanced.
+#
+# The model's letters are now DISCARDED and reassigned here.
+#
+# Deterministic, not `random.random()`: the position is drawn from a hash of
+# the question's own identity, so regenerating a migration from the same JSON
+# produces byte-identical SQL. That matters because these files are reviewed
+# and re-run — a generator whose output changed every invocation could not be
+# diffed, and nobody could tell a real edit from reshuffled noise.
+#
+# Unpredictable even so: a candidate would need the external id AND this
+# hashing scheme to work out where an answer landed, and knowing it for one
+# question tells them nothing about the next.
+
+HEB_LETTERS = ["א", "ב", "ג", "ד"]
+
+
+def shuffle_choices(choices: list[dict], seed: str) -> list[dict]:
+    """Reassign `letter` and `display_order` so the correct answer's position
+    comes from `seed`, not from the model.
+
+    Returns new dicts; the input is not mutated. A malformed set — not four
+    choices, or not exactly one correct — is returned UNTOUCHED and reported
+    on stderr. Silently reordering a set we do not understand is how a wrong
+    answer would get marked correct, and that is far worse than a skew.
+    """
+    if not choices:
+        return []
+
+    correct = [c for c in choices if bool(c.get("is_correct"))]
+    wrong = [c for c in choices if not bool(c.get("is_correct"))]
+
+    if len(choices) != len(HEB_LETTERS) or len(correct) != 1:
+        print(
+            f"  WARNING: {seed} has {len(choices)} choices and "
+            f"{len(correct)} marked correct — left exactly as written, "
+            f"NOT shuffled. Fix the source JSON.",
+            file=sys.stderr,
+        )
+        return list(choices)
+
+    digest = hashlib.sha256(seed.encode("utf-8")).digest()
+    correct_pos = digest[0] % len(HEB_LETTERS)
+    random.Random(int.from_bytes(digest[1:9], "big")).shuffle(wrong)
+
+    ordered: list[dict] = []
+    for pos in range(len(HEB_LETTERS)):
+        ordered.append(correct[0] if pos == correct_pos else wrong.pop())
+
+    out: list[dict] = []
+    for idx, choice in enumerate(ordered):
+        new = dict(choice)
+        new["letter"] = HEB_LETTERS[idx]
+        # Always 1-based. The existing source_choices rows are inconsistent
+        # here (45 of them sit at display_order 0 while the rest start at 1),
+        # which any position-based logic would read as a fifth slot.
+        new["display_order"] = idx + 1
+        out.append(new)
+
+    _warn_if_correct_is_longest(out, seed)
+    return out
+
+
+# Shuffling fixes WHERE the answer sits. It cannot fix how LONG it is, and
+# that is the same leak by another route: in the 1,160 angle questions already
+# imported, the correct answer was the longest option 75.3% of the time and ran
+# 1.45x longer than its distractors (100.3 chars against 69.3). Pick the
+# longest option every time and you score three in four without reading the
+# law.
+#
+# It happens for an understandable reason: the correct answer has to be
+# defensible, so every qualifier and exception ends up in it, while a
+# distractor only has to be wrong. The three human-authored banks do not show
+# it (mahoti 21.5%, diuni 23.5%, source 22.3%, all at the 25% chance line), so
+# it is this generator's habit, like the ב skew was.
+#
+# Only a WARNING, never a rewrite. Shortening the correct answer or padding a
+# distractor changes what the question asks and whether the key is still right
+# — that is the question writer's job, not the importer's. The warning names
+# the question so it can be regenerated or edited before it goes live, and
+# scripts/check-answer-distribution.mjs measures the batch as a whole.
+LENGTH_WARN_RATIO = 1.3
+
+
+def _warn_if_correct_is_longest(choices: list[dict], seed: str) -> None:
+    correct = next((c for c in choices if bool(c.get("is_correct"))), None)
+    if correct is None:
+        return
+    wrong = [c for c in choices if not bool(c.get("is_correct"))]
+    if not wrong:
+        return
+
+    c_len = len(correct.get("choice_text") or "")
+    w_lens = [len(c.get("choice_text") or "") for c in wrong]
+    if c_len == 0 or not any(w_lens):
+        return
+
+    longest = c_len > max(w_lens)
+    ratio = c_len / (sum(w_lens) / len(w_lens))
+
+    if longest and ratio >= LENGTH_WARN_RATIO:
+        print(
+            f"  LENGTH: {seed} — correct answer is the longest option and "
+            f"{ratio:.2f}x the average distractor ({c_len} chars vs "
+            f"{sum(w_lens) // len(w_lens)}). Guessable without reading. "
+            f"Rewrite before publishing.",
+            file=sys.stderr,
+        )
 
 
 def sql_escape(s: str | None) -> str:
@@ -207,8 +329,8 @@ def emit_question_block(q: dict, cls: dict, created_by: str) -> str:
     lines.append("  );")
     lines.append("")
 
-    # source_choices
-    for choice in q.get("source_choices") or []:
+    # source_choices — letters reassigned here, see shuffle_choices()
+    for choice in shuffle_choices(q.get("source_choices") or [], f"{ext_id}:source"):
         letter = choice.get("letter")
         choice_text = choice.get("choice_text")
         is_correct = bool(choice.get("is_correct"))
@@ -253,7 +375,14 @@ def emit_question_block(q: dict, cls: dict, created_by: str) -> str:
             suffix = "," if j + 4 < len(a_vals) else ""
             lines.append(f"    {chunk}{suffix}")
         lines.append("  );")
-        for ac_idx, ac in enumerate(angle.get("angle_choices") or []):
+        # Seeded per ANGLE, not per question: two angles of the same source
+        # question must not land their answers in the same position, or the
+        # pattern simply reappears one level down.
+        for ac_idx, ac in enumerate(
+            shuffle_choices(
+                angle.get("angle_choices") or [], f"{ext_id}:angle:{a_letter}:{i}"
+            )
+        ):
             ac_letter = ac.get("letter")
             ac_text = ac.get("choice_text")
             ac_correct = bool(ac.get("is_correct"))

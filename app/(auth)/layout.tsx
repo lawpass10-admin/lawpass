@@ -1,6 +1,19 @@
 import Image from "next/image";
 import Link from "next/link";
 
+// REUSED FROM THE MARKETING GROUP on purpose. צרו קשר here opens the same
+// dialog as the landing page rather than a second form or a mailto: the
+// component's own note says the point of exporting ContactLink is that "the two
+// entry points cannot drift into two slightly different forms", and a third one
+// would be exactly that drift. It also means a message sent from the sign-in
+// page goes through the same honeypot, rate limit and general_user_comments row
+// as every other one. The cross-group import is the cost; if a third group ever
+// needs it, the component should move to components/shared/ instead.
+import {
+  ContactDialogProvider,
+  ContactLink,
+} from "@/app/(marketing)/_components/contact-dialog";
+
 /**
  * The frame every auth screen sits in — login, signup, verify-email,
  * forgot-password, reset-password, complete-profile.
@@ -86,7 +99,13 @@ export default function AuthLayout({
         </div>
       </main>
 
-      <AuthFooter />
+      {/* The provider wraps the footer alone, not the whole layout: the footer
+          holds the only thing that opens the dialog, and the dialog is a
+          fixed-position modal, so it renders correctly from here while the rest
+          of the tree stays plain server components. */}
+      <ContactDialogProvider>
+        <AuthFooter />
+      </ContactDialogProvider>
     </div>
   );
 }
@@ -111,17 +130,18 @@ function AuthFooter() {
     >
       <p>
         © בר-דין 2026 ·{" "}
-        <Link href="#" className={linkClass}>
+        <Link href="/terms" className={linkClass}>
           תקנון
         </Link>{" "}
         ·{" "}
-        <Link href="#" className={linkClass}>
+        <Link href="/privacy" className={linkClass}>
           פרטיות
         </Link>{" "}
         ·{" "}
-        <Link href="#" className={linkClass}>
-          צרו קשר
-        </Link>
+        {/* A button, not an anchor — it opens the dialog rather than
+            navigating. Styled with the same linkClass so it reads as the third
+            item in the row. */}
+        <ContactLink label="צרו קשר" className={linkClass} />
       </p>
     </footer>
   );
